@@ -5,7 +5,7 @@
 // "Air alerts" app: map of Ukraine coloured by air raid alert status.
 // Settings in /.sys/alerts.json:
 //   {"src":"klymenko|neptun|ubilling|alertsinua","token":"","i":30,"home":-1,"cc":"#ffffff"}
-//   cc: colour of the clock under the map; auto: show the map for a minute when alerts
+//   cc: colour of the clock under the map; auto: show the map for 5 s when alerts
 //   change: 0 off, 1 anywhere, 2 in the home region only
 namespace alerts {
 

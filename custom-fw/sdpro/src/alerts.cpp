@@ -22,7 +22,7 @@ struct Config {
   int interval = 30;
   int home = -1;
   uint16_t clockColor = TFT_WHITE;
-  int autoShow = 0;  // show the map for a minute when alerts change: 0 off, 1 anywhere, 2 home region
+  int autoShow = 0;  // show the map for 5 s when alerts change: 0 off, 1 anywhere, 2 home region
 };
 
 // "#RRGGBB" -> RGB565
@@ -423,8 +423,13 @@ static const uint32_t BLINK_MS = 10000, BLINK_PHASE_MS = 500;
 static uint32_t blinkStart = 0;
 static uint8_t blinkLevel = NONE;
 static bool blinking = false;
+static volatile bool testStarted = false;  // testAlarm(): reported once as a new home alert
 
 bool homeAlertStarted() {
+  if (testStarted) {
+    testStarted = false;
+    return true;
+  }
   static uint32_t seenVersion = 0;
   static int seenHome = -2;
   static uint8_t prevSev = SEV_UNKNOWN, prevRaion[MAP_RAIONS];
@@ -485,6 +490,7 @@ void testAlarm(uint8_t level) {
   blinkLevel = level == PARTIAL ? PARTIAL : FULL;
   blinkStart = millis();
   blinking = true;
+  testStarted = true;
 }
 
 static void drawAlarmFrame(TFT_eSPI &tft, int home) {
@@ -505,7 +511,8 @@ static void drawAlarmFrame(TFT_eSPI &tft, int home) {
 
 void hide() { drawnVersion = UINT32_MAX; }
 
-bool blinkingNow() { return blinking; }
+// By time too: loop() ends the blinking only while the map is on the screen.
+bool blinkingNow() { return blinking && millis() - blinkStart < BLINK_MS; }
 
 void draw(TFT_eSPI &tft) {
   tft.fillScreen(TFT_BLACK);

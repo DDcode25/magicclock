@@ -486,8 +486,9 @@ void begin() {
   server.on("/state.json", HTTP_GET, [] { server.send(200, "application/json", ui::stateJson()); });
   server.on("/touch.json", HTTP_GET, [] { server.send(200, "application/json", ui::touchJson()); });
   server.on("/alerts/test", HTTP_GET, [] {
-    alerts::testAlarm(server.arg("level").toInt() == 1 ? alerts::PARTIAL : alerts::FULL);
-    ui::open("Alerts") ? ok() : server.send(400, "text/plain", "alerts app disabled");
+    if (!settings.appEnabled[APP_ALERTS]) return server.send(400, "text/plain", "alerts app disabled");
+    alerts::testAlarm(server.arg("level").toInt() == 1 ? alerts::PARTIAL : alerts::FULL);  // ui shows it like a real one
+    ok();
   });
   server.onNotFound(handleStatic);
   server.begin();

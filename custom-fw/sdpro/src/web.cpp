@@ -449,8 +449,9 @@ void begin() {
   server.on(F("/weather.json"), HTTP_GET, [] { sendJson(weather::statusJson()); });
   server.on(F("/state.json"), HTTP_GET, [] { sendJson(ui::stateJson()); });
   server.on(F("/alerts/test"), HTTP_GET, [] {
-    alerts::testAlarm(server.arg(F("level")).toInt() == 1 ? alerts::PARTIAL : alerts::FULL);
-    ui::open(F("Alerts")) ? ok() : reply(400, PSTR("alerts app disabled"));
+    if (!settings.appEnabled[APP_ALERTS]) return reply(400, PSTR("alerts app disabled"));
+    alerts::testAlarm(server.arg(F("level")).toInt() == 1 ? alerts::PARTIAL : alerts::FULL);  // ui shows it like a real one
+    ok();
   });
   server.onNotFound(handleStatic);
   server.begin();

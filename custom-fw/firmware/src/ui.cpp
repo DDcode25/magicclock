@@ -377,21 +377,18 @@ void loop() {
     else shownSince = millis();
   }
 
-  // A new alert in the home region brings the alert map up (it blinks there) and keeps it. With the
-  // "auto" setting any change in the alerts shows the map for a minute, then the previous app is back
-  // (unless the user switched apps meanwhile).
+  // A new alert in the home region (it blinks first), or with the "auto" setting any change in the
+  // alerts, brings the alert map up for ALERT_MAP_MS; then the previous app is back (unless the user
+  // switched apps meanwhile).
+  static const uint32_t ALERT_MAP_MS = 5000;
   static uint32_t autoUntil = 0;
   bool homeAlert = alerts::homeAlertStarted(), changed = alerts::alertsChanged();
   if (autoReturnApp >= 0 && current != APP_ALERTS) autoReturnApp = -1;  // switched by touch / web
-  if (settings.appEnabled[APP_ALERTS]) {
-    if (homeAlert) {
-      autoReturnApp = -1;
-      if (current != APP_ALERTS) current = APP_ALERTS, dirty = true;
-    } else if (changed && (current != APP_ALERTS || autoReturnApp >= 0)) {
-      if (current != APP_ALERTS) autoReturnApp = current, current = APP_ALERTS, dirty = true;
-      autoUntil = millis() + 60000;
-    }
+  if (settings.appEnabled[APP_ALERTS] && (homeAlert || changed)) {
+    if (current != APP_ALERTS) autoReturnApp = current, current = APP_ALERTS, dirty = true;
+    autoUntil = millis() + ALERT_MAP_MS;
   }
+  if (alerts::blinkingNow()) autoUntil = millis() + ALERT_MAP_MS;  // counted from the end of the signal
   if (autoReturnApp >= 0 && (int32_t)(millis() - autoUntil) >= 0) {
     current = settings.appEnabled[autoReturnApp] ? autoReturnApp : current;
     autoReturnApp = -1;
