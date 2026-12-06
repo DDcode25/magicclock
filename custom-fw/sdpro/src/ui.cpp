@@ -194,7 +194,7 @@ static void drawSettings() {
   useFont(tft, FONT_SMALL);
   const __FlashStringHelper *labels[] = {F("Версія"), F("Wi-Fi"), F("Мережа"), F("IP")};
   String values[] = {F(FW_VERSION), net::connected() ? F("клієнт") : net::apActive() ? F("точка доступу") : F("немає"),
-                     net::connected() ? net::ssid() : net::apActive() ? String(AP_SSID) : String('-'), net::ip()};
+                     net::connected() ? net::ssid() : net::apActive() ? net::apSsid() : String('-'), net::ip()};
   for (int i = 0; i < 4; i++) {
     tft.setTextDatum(MR_DATUM);
     tft.setTextColor(TFT_DARKGREY, TFT_BLACK);

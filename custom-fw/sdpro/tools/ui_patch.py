@@ -289,7 +289,7 @@ PATCHES = [
     # Wi-Fi: the remembered networks (the device connects to the strongest one in range)
     (r'(<p class="wifi-note">[^<]*</p>)',
      r'\1\n          <div class="hint">Пристрій пам’ятає 5 останніх мереж і сам підключається до найсильнішої з них — '
-     r'зручно, якщо переносите його. Без мережі він відкриває точку доступу UASmartBox і щохвилини шукає знайомі мережі.</div>'
+     r'зручно, якщо переносите його. Без мережі він відкриває точку доступу UASmartBox-XXXX (XXXX — останні 4 символи MAC) і щохвилини шукає знайомі мережі.</div>'
      r'\n          <div class="stack" id="wifiKnown"></div>'),
     (r"(\n(\s*)async function loadWifiList\(silent,force\)\{)",
      r"\n\2async function loadWifiKnown(){"
@@ -299,7 +299,7 @@ PATCHES = [
      r"<button class=\"ghost\" type=\"button\" data-forget=\"${esc(s)}\">Забути</button></div>`).join(''):'<div class=\"hint\">Збережених мереж немає.</div>';"
      r"\n\2  box.querySelectorAll('[data-forget]').forEach(b=>b.addEventListener('click',()=>{"
      r"\n\2    const s=b.dataset.forget;"
-     r"\n\2    if((s===d.current||list.length===1)&&!confirm(list.length===1?'Це остання збережена мережа. Після перезапуску пристрій відкриє точку доступу UASmartBox. Забути?':'Пристрій зараз підключений до цієї мережі й лишиться в ній до перезапуску. Забути?')) return;"
+     r"\n\2    if((s===d.current||list.length===1)&&!confirm(list.length===1?'Це остання збережена мережа. Після перезапуску пристрій відкриє точку доступу UASmartBox-XXXX. Забути?':'Пристрій зараз підключений до цієї мережі й лишиться в ній до перезапуску. Забути?')) return;"
      r"\n\2    send('/wififorget?s='+encodeURIComponent(s)).then(()=>{toast('Мережу забуто.',1);loadWifiKnown();}).catch(e=>toast(e.message,0));"
      r"\n\2  }));"
      r"\n\2}\1"),

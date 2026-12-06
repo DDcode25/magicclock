@@ -52,13 +52,20 @@ static bool remember(const String &ssid, const String &pass) {
   return store::save(KNOWN_FILE, doc);
 }
 
+// AP_SSID plus the last 4 hex digits of the station MAC: several devices without Wi-Fi can be told apart.
+String apSsid() {
+  String m = WiFi.macAddress();
+  m.replace(":", "");
+  return String(AP_SSID) + '-' + m.substring(m.length() - 4);
+}
+
 static void startAp() {
   if (ap) return;
   WiFi.mode(WIFI_AP_STA);
-  WiFi.softAP(AP_SSID);
+  WiFi.softAP(apSsid().c_str());
   dns.start(53, "*", WiFi.softAPIP());
   ap = true;
-  Serial.printf_P(PSTR("WiFi: AP %s at %s\n"), AP_SSID, WiFi.softAPIP().toString().c_str());
+  Serial.printf_P(PSTR("WiFi: AP %s at %s\n"), apSsid().c_str(), WiFi.softAPIP().toString().c_str());
 }
 
 static void stopAp() {
