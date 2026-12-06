@@ -114,6 +114,73 @@ static void calibrateTouch() {
   Serial.printf("Touch: base %d, threshold %d\n", base, touchThreshold);
 }
 
+static String keyOf(int i) { return String(APP_ITEMS[i].key); }
+
+// Screen switch log (/sys.json "switches"): why each app came up, newest first, since boot. Where
+// `current` changes, `why` is set first; the UI loop logs the switch (no locking with the web task).
+enum Why : uint8_t { W_BOOT, W_TOUCH, W_WEB, W_AUTO, W_ALERT, W_CHANGE, W_BACK, W_DISABLED };
+static volatile uint8_t why = W_BOOT;
+struct Switch {
+  time_t at;    // 0: clock not set yet, see up
+  uint32_t up;  // seconds since boot
+  int8_t from, to;
+  uint8_t why;
+};
+static const int SWITCH_LOG = 12;
+static Switch switches[SWITCH_LOG];
+static int switchCount = 0, switchHead = 0, logged = -1;
+
+static const __FlashStringHelper *whyName(uint8_t w) {
+  switch (w) {
+    case W_BOOT: return F("boot");
+    case W_TOUCH: return F("touch");
+    case W_WEB: return F("web");
+    case W_AUTO: return F("auto rotation");
+    case W_ALERT: return F("home alert");
+    case W_CHANGE: return F("alerts changed");
+    case W_BACK: return F("back after alert");
+    default: return F("app disabled");
+  }
+}
+
+static void logSwitch() {
+  int now = current;
+  if (now == logged) return;
+  Switch &s = switches[switchHead];
+  s.at = net::timeValid() ? time(nullptr) : 0;
+  s.up = millis() / 1000;
+  s.from = logged, s.to = now, s.why = why;
+  switchHead = (switchHead + 1) % SWITCH_LOG;
+  if (switchCount < SWITCH_LOG) switchCount++;
+  logged = now;
+}
+
+String switchesJson() {
+  String j = F("[");
+  for (int k = 0; k < switchCount; k++) {
+    const Switch &s = switches[(switchHead - 1 - k + 2 * SWITCH_LOG) % SWITCH_LOG];
+    char t[24];
+    if (s.at) {
+      struct tm tm;
+      localtime_r(&s.at, &tm);
+      strftime(t, sizeof t, "%d.%m %H:%M:%S", &tm);
+    } else {
+      snprintf(t, sizeof t, "+%lus", (unsigned long)s.up);
+    }
+    if (k) j += ',';
+    j += F("{\"at\":\"");
+    j += t;
+    j += F("\",\"from\":\"");
+    j += s.from < 0 ? String('-') : keyOf(s.from);
+    j += F("\",\"to\":\"");
+    j += keyOf(s.to);
+    j += F("\",\"why\":\"");
+    j += whyName(s.why);
+    j += F("\"}");
+  }
+  return j + ']';
+}
+
 // Position of app index k in APP_ORDER.
 static int orderPos(int k) {
   for (int i = 0; i < APP_COUNT; i++)
@@ -146,13 +213,14 @@ void begin() {
 void applySettings() {
   msgShown = false;
   // Settings opened by a triple tap stay on screen even when the app is disabled.
-  if (!settings.appEnabled[current] && current != APP_SETTINGS) current = firstEnabled(current, 1);
+  if (!settings.appEnabled[current] && current != APP_SETTINGS) why = W_DISABLED, current = firstEnabled(current, 1);
   setBacklight(effectiveBrightness());
   dirty = true;
 }
 
-void next(int dir) {
+void next(int dir, bool touch) {
   msgShown = false;
+  why = touch ? W_TOUCH : W_WEB;
   int step = dir >= 0 ? 1 : -1;
   current = firstEnabled(APP_ORDER[(orderPos(current) + step + APP_COUNT) % APP_COUNT], step);
   dirty = true;
@@ -171,6 +239,7 @@ bool open(const String &name) {
     if (name.equalsIgnoreCase(APP_ITEMS[i].name) || name.equalsIgnoreCase(APP_ITEMS[i].key)) {
       if (!settings.appEnabled[i]) return false;
       msgShown = false;
+      why = W_WEB;
       current = i;
       dirty = true;
       return true;
@@ -303,6 +372,7 @@ static void drawStatus() {
 // Taps are counted until a pause longer than DOUBLE_TAP_MS, then acted on.
 static void openSettings() {
   msgShown = false;
+  why = W_TOUCH;
   current = APP_SETTINGS;
   dirty = true;
 }
@@ -314,8 +384,8 @@ static void handleTouch() {
   if (tapCount && !pressed && millis() - tapAt > DOUBLE_TAP_MS) {
     int n = tapCount;
     tapCount = 0;
-    if (n == 1) taps++, next(1);
-    else if (n == 2) doubleTaps++, next(-1);
+    if (n == 1) taps++, next(1, true);
+    else if (n == 2) doubleTaps++, next(-1, true);
     else tripleTaps++, openSettings();
   }
   if (millis() - lastSample < TOUCH_SAMPLE_MS || millis() < touchReadyAt) return;
@@ -373,7 +443,7 @@ void loop() {
   int sec = settings.appSec[current];
   if (settings.autoNext && sec > 0 && autoReturnApp < 0 && !alerts::blinkingNow() && millis() - shownSince > (uint32_t)sec * 1000) {
     int nextApp = firstEnabled(APP_ORDER[(orderPos(current) + 1) % APP_COUNT], 1);
-    if (nextApp != current) current = nextApp, dirty = true;
+    if (nextApp != current) why = W_AUTO, current = nextApp, dirty = true;
     else shownSince = millis();
   }
 
@@ -385,16 +455,18 @@ void loop() {
   bool homeAlert = alerts::homeAlertStarted(), changed = alerts::alertsChanged();
   if (autoReturnApp >= 0 && current != APP_ALERTS) autoReturnApp = -1;  // switched by touch / web
   if (settings.appEnabled[APP_ALERTS] && (homeAlert || changed)) {
-    if (current != APP_ALERTS) autoReturnApp = current, current = APP_ALERTS, dirty = true;
+    if (current != APP_ALERTS) why = homeAlert ? W_ALERT : W_CHANGE, autoReturnApp = current, current = APP_ALERTS, dirty = true;
     autoUntil = millis() + ALERT_MAP_MS;
   }
   if (alerts::blinkingNow()) autoUntil = millis() + ALERT_MAP_MS;  // counted from the end of the signal
   if (autoReturnApp >= 0 && (int32_t)(millis() - autoUntil) >= 0) {
+    why = W_BACK;
     current = settings.appEnabled[autoReturnApp] ? autoReturnApp : current;
     autoReturnApp = -1;
     dirty = true;
   }
 
+  logSwitch();
   static uint32_t lastSecond = 0;
   if (dirty) {
     dirty = false;

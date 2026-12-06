@@ -480,7 +480,11 @@ void begin() {
   server.on("/gifcheck", HTTP_GET, [] { server.send(200, "application/json", pictures::checkJson(server.arg("file"), server.arg("n").toInt())); });
   server.on("/pic.json", HTTP_GET, [] { server.send(200, "application/json", pictures::statsJson()); });
   server.on("/outage.json", HTTP_GET, [] { server.send(200, "application/json", outagescreen::statusJson()); });
-  server.on("/sys.json", HTTP_GET, [] { server.send(200, "application/json", diag::json()); });
+  server.on("/sys.json", HTTP_GET, [] {
+    String j = diag::json();
+    j.remove(j.length() - 1);  // the object's closing brace
+    server.send(200, "application/json", j + ",\"switches\":" + ui::switchesJson() + "}");
+  });
   server.on("/btc.json", HTTP_GET, [] { server.send(200, "application/json", bitcoin::statusJson()); });
   server.on("/weather.json", HTTP_GET, [] { server.send(200, "application/json", weather::statusJson()); });
   server.on("/state.json", HTTP_GET, [] { server.send(200, "application/json", ui::stateJson()); });

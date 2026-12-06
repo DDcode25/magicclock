@@ -12,6 +12,8 @@
 extern "C" size_t umm_free_heap_size_lw_min(void);
 extern "C" size_t umm_free_heap_size_min_reset(void);
 
+extern uint32_t uasbFontNoMem;  // TFT_eSPI, tools/tft_patch.py: fonts dropped for lack of RAM
+
 namespace diag {
 
 static const char LOG[] PROGMEM = "/.sys/boots.json";
@@ -134,6 +136,7 @@ void fetchDone(uint32_t heapBefore) {
 String json() {
   JsonDocument doc;
   doc[F("uptime")] = millis() / 1000;
+  doc[F("fontNoMem")] = uasbFontNoMem;
   doc[F("time")] = (long)time(nullptr);
   doc[F("heap")] = ESP.getFreeHeap();
   {

@@ -8,6 +8,8 @@
 #include "net.h"
 #include "store.h"
 
+extern uint32_t uasbFontNoMem;  // TFT_eSPI, tools/tft_patch.py: fonts dropped for lack of RAM
+
 namespace diag {
 
 static const char *LOG = "/.sys/boots.json";
@@ -97,6 +99,7 @@ String json() {
   doc["uptime"] = millis() / 1000;
   doc["heap"] = ESP.getFreeHeap();
   doc["minHeap"] = ESP.getMinFreeHeap();
+  doc["fontNoMem"] = uasbFontNoMem;
   doc["maxBlock"] = ESP.getMaxAllocHeap();
   doc["reset"] = reasonText(esp_reset_reason());
   doc["tlsReserve"] = net::tlsReserved();

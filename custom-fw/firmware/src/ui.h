@@ -7,7 +7,8 @@ void begin();  // display, backlight, touch calibration ("Don't touch top")
 void loop();   // touch input, night brightness, screen refresh
 
 void applySettings();  // after /set: brightness, enabled apps
-void next(int dir);    // /set?page=±1, short touch
+void next(int dir, bool touch = false);  // /set?page=±1, short touch
+String switchesJson();  // recent screen switches with the reason, newest first (/sys.json)
 void enter();          // /set?enter=-1, long touch
 bool open(const String &name);
 // Full-screen notice (OTA, reboot). Safe from any task: outside the UI loop it is queued and the

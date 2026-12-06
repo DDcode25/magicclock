@@ -444,7 +444,11 @@ void begin() {
   server.on(F("/outage.json"), HTTP_GET, [] { sendJson(outagescreen::statusJson()); });
   server.on(F("/sys.json"), HTTP_GET, [] {
     if (server.hasArg(F("reset"))) diag::resetLow();
-    sendJson(diag::json());
+    String j = diag::json();
+    j.remove(j.length() - 1);  // the object's closing brace
+    j += F(",\"switches\":");
+    j += ui::switchesJson();
+    sendJson(j + '}');
   });
   server.on(F("/weather.json"), HTTP_GET, [] { sendJson(weather::statusJson()); });
   server.on(F("/state.json"), HTTP_GET, [] { sendJson(ui::stateJson()); });

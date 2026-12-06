@@ -8,6 +8,7 @@ void loop();   // auto rotation of apps, night brightness, screen refresh
 
 void applySettings();  // after /set: brightness, enabled apps
 void next(int dir);    // /set?page=±1
+String switchesJson();  // recent screen switches with the reason, newest first (/sys.json)
 void enter();          // /set?enter=-1: outage today <-> tomorrow
 bool open(const String &name);
 void showIp();         // boot: network and IP for a few seconds (there is no touch to ask for it)
