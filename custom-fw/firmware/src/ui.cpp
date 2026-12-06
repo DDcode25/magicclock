@@ -37,6 +37,20 @@ static uint32_t taps = 0, doubleTaps = 0, tripleTaps = 0, longPresses = 0;
 static const uint32_t TOUCH_SAMPLE_MS = 20;
 static const uint32_t LONG_PRESS_MS = 800;
 static const uint32_t DOUBLE_TAP_MS = 350;  // max pause between taps of a double / triple tap
+// Shorter presses are noise: a 2026-12-06 phantom tap switched to the alert map with nobody around.
+static const uint32_t MIN_PRESS_MS = 80;
+
+// Last presses for /touch.json "presses" (time, length, lowest reading, ignored or not).
+struct Press {
+  time_t at;
+  uint16_t ms;
+  uint8_t low;
+  bool ignored;
+};
+static const int PRESS_LOG = 8;
+static Press presses[PRESS_LOG];
+static int pressCount = 0, pressHead = 0;
+static uint32_t ignoredPresses = 0;
 
 // Backlight is active-low: duty 255 = off, 0 = full brightness.
 static void setBacklight(int pct) {
@@ -252,10 +266,35 @@ String stateJson() {
   return String("{\"app\":\"") + APP_ITEMS[current].key + "\",\"message\":" + (msgShown ? 1 : 0) + "}";
 }
 
+// Newest first: {"at":"06.12 10:22:44","ms":..,"low":..,"ignored":0|1}.
+static String pressesJson() {
+  String j = F("[");
+  for (int k = 0; k < pressCount; k++) {
+    const Press &p = presses[(pressHead - 1 - k + 2 * PRESS_LOG) % PRESS_LOG];
+    char t[24] = "-";
+    if (p.at) {
+      struct tm tm;
+      localtime_r(&p.at, &tm);
+      strftime(t, sizeof t, "%d.%m %H:%M:%S", &tm);
+    }
+    if (k) j += ',';
+    j += F("{\"at\":\"");
+    j += t;
+    j += F("\",\"ms\":");
+    j += p.ms;
+    j += F(",\"low\":");
+    j += p.low;
+    j += F(",\"ignored\":");
+    j += p.ignored ? 1 : 0;
+    j += '}';
+  }
+  return j + ']';
+}
+
 String touchJson() {
   return String("{\"raw\":") + touchRaw + ",\"base\":" + touchBase + ",\"threshold\":" + touchThreshold +
          ",\"taps\":" + taps + ",\"double\":" + doubleTaps + ",\"triple\":" + tripleTaps +
-         ",\"long\":" + longPresses + "}";
+         ",\"long\":" + longPresses + ",\"ignored\":" + ignoredPresses + ",\"presses\":" + pressesJson() + "}";
 }
 
 // Progress bar under a message (boot, OTA): frame once, then only the newly filled part.
@@ -390,11 +429,14 @@ static void handleTouch() {
   }
   if (millis() - lastSample < TOUCH_SAMPLE_MS || millis() < touchReadyAt) return;
   lastSample = millis();
-  // Average of the last 3 readings; press below 92 % of idle, release above 95 % (hysteresis).
+  // Median of the last 3 readings (a single-sample spike is dropped; the average let one through as
+  // a ~60 ms press); press below 92 % of idle, release above 95 % (hysteresis).
   static uint16_t hist[3] = {0, 0, 0};
   static uint8_t hi = 0;
+  static int pressLow = 255;
   hist[hi++ % 3] = touchRead(PIN_TOUCH);
-  touchRaw = hist[2] ? (hist[0] + hist[1] + hist[2]) / 3 : hist[(hi - 1) % 3];
+  touchRaw = hist[2] ? max(min(hist[0], hist[1]), min(max(hist[0], hist[1]), hist[2])) : hist[(hi - 1) % 3];
+  if (pressed && touchRaw < pressLow) pressLow = touchRaw;
   bool down = pressed ? touchRaw < touchBase * TOUCH_RELEASE_PCT / 100 : touchRaw < touchThreshold;
   if (!pressed && !down) {  // idle: let the baseline follow slow drift
     touchBaseF += (touchRaw - touchBaseF) / 64;
@@ -405,6 +447,7 @@ static void handleTouch() {
     pressed = true;
     longFired = false;
     pressStart = millis();
+    pressLow = touchRaw;
   } else if (down && pressed && !longFired && millis() - pressStart > LONG_PRESS_MS) {
     longFired = true;
     tapCount = 0;
@@ -412,7 +455,16 @@ static void handleTouch() {
     enter();
   } else if (!down && pressed) {
     pressed = false;
-    if (longFired || millis() - pressStart <= 40) return;
+    uint32_t ms = millis() - pressStart;
+    Press &p = presses[pressHead];
+    p.at = net::timeValid() ? time(nullptr) : 0;
+    p.ms = ms > 65535 ? 65535 : ms;
+    p.low = pressLow;
+    p.ignored = !longFired && ms < MIN_PRESS_MS;
+    pressHead = (pressHead + 1) % PRESS_LOG;
+    if (pressCount < PRESS_LOG) pressCount++;
+    if (p.ignored) ignoredPresses++;
+    if (longFired || p.ignored) return;
     tapCount++;
     tapAt = millis();
   }
