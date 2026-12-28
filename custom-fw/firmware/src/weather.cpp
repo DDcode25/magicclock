@@ -1,5 +1,6 @@
 #include "weather.h"
 #include <HTTPClient.h>
+#include "tlsclient.h"
 #include <WiFiClient.h>
 #include <time.h>
 #include "apps.h"
@@ -70,7 +71,7 @@ static String urlEncode(const String &s) {
 }
 
 static bool getJson(const String &url, JsonDocument &doc, String &err) {
-  WiFiClient client;
+  PlainClient client;
   HTTPClient http;
   http.setTimeout(10000);
   http.useHTTP10(true);  // no chunked encoding: the JSON is parsed straight from the stream
