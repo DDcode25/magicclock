@@ -38,6 +38,7 @@ void setup() {
   outagescreen::begin();
   ui::progress(100);
   ui::applySettings();
+  ui::showIp();
 }
 
 void loop() {

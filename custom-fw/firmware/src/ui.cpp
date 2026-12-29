@@ -224,6 +224,15 @@ void begin() {
   dirty = true;
 }
 
+// After boot the network and IP stay up for a few seconds, as on the SD PRO; a tap ends it early.
+static uint32_t ipUntil = 0;
+static void drawSettings();
+void showIp() {
+  drawSettings();
+  msgShown = true;
+  ipUntil = millis() + 8000;
+}
+
 void applySettings() {
   msgShown = false;
   // Settings opened by a triple tap stay on screen even when the app is disabled.
@@ -481,6 +490,15 @@ void loop() {
     portEXIT_CRITICAL(&msgLock);
     drawMessage(title, text);
     msgShown = true;
+    ipUntil = 0;
+  }
+  if (ipUntil) {  // boot info: touch still works
+    handleTouch();
+    if (msgShown && (int32_t)(millis() - ipUntil) < 0) return;
+    ipUntil = 0;
+    msgShown = false;
+    shownSince = millis();
+    dirty = true;
   }
   int p = progPending;
   if (msgShown && p >= 0 && p != progShown) drawProgress(p);

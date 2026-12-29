@@ -6,6 +6,7 @@ namespace ui {
 void begin();  // display, backlight, touch calibration ("Don't touch top")
 void loop();   // touch input, night brightness, screen refresh
 
+void showIp();         // boot: network and IP for a few seconds
 void applySettings();  // after /set: brightness, enabled apps
 void next(int dir, bool touch = false);  // /set?page=±1, short touch
 String switchesJson();  // recent screen switches with the reason, newest first (/sys.json)
