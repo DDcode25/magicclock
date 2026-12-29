@@ -33,9 +33,27 @@ GONE_SLOT_IDS = ["btc-id", "btc-name", "cg-id", "stock-id", "stock-name"]
 BYID = "const byId=id=>document.getElementById(id);"
 
 
+def cut_weather_gif(html):
+    """No weather GIFs on the SD PRO (it draws its own icons): drop the panel, chip and mention."""
+    mark = html.find(">GIF погоди</div>")
+    start = html.rfind('<div class="panel">', 0, mark)
+    end = html.find("</section>", mark)
+    if mark < 0 or start < 0 or end < 0 or html.count(">GIF погоди</div>") != 1:
+        raise RuntimeError("ui_sdpro: weather GIF panel not found")
+    part = html[start:end]
+    gone = {i: tag for tag, i in re.findall(r'<(\w+)[^>]*\bid="([\w-]+)"', part)}
+    html = html[:start].rstrip() + "\n    " + html[end:]
+    for old, new in (('<div class="chip"><span>Шлях до GIF</span><b>80x80</b></div>', ""),
+                     ("Місто, одиниці, API-ключ і GIF погоди.", "Місто, одиниці та API-ключ.")):
+        if html.count(old) != 1:
+            raise RuntimeError("ui_sdpro: anchor not found once: " + old[:70])
+        html = html.replace(old, new)
+    return html, gone
+
+
 def cut_views(html):
     """Remove the GONE_VIEWS sections; byId() returns a stand-in for the ids that were in them."""
-    gone = {}
+    html, gone = cut_weather_gif(html)
     for v in GONE_VIEWS:
         start = html.find('<section class="view hidden" id="view-%s"' % v)
         if start < 0:
