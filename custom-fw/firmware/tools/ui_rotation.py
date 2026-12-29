@@ -21,9 +21,9 @@ PATCHES = [
      '    .app-sec{grid-area:sec;display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}\n'
      '    .app-sec .field{width:84px;padding:6px 8px}\n'
      '    .app-name{grid-area:name;'),
-    ('<div class="hint">Вимкнені застосунки пропускаються при запуску й перемиканні.</div>',
-     '<div class="hint">Вимкнені застосунки пропускаються при запуску й перемиканні.</div>'
-     '<label class="line"><div><strong>Автоперемикання</strong><span>Застосунки змінюють один одного самі: під кожним — '
+    ('<div class="hint">Вимкнені вкладки пропускаються при запуску й перемиканні.</div>',
+     '<div class="hint">Вимкнені вкладки пропускаються при запуску й перемиканні.</div>'
+     '<label class="line"><div><strong>Автоперемикання</strong><span>Вкладки змінюють одна одну самі: під кожним — '
      'скільки секунд його показувати (0 — лишатися на ньому).</span></div>'
      '<span class="switch"><input id="appAuto" type="checkbox"></span></label>'),
     # state: load "dur" with the app flags, show it, read it back, send it with the app settings

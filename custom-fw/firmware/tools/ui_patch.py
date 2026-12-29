@@ -278,7 +278,7 @@ PATCHES = [
     (r'(\n(\s*)<label class="pair"><span>Date Format</span>)',
      r'\n\2<label class="pair"><span>Під часом</span><select class="select" id="timeSecMode">'
      r'<option value="0">Секунди</option><option value="1">Відлік до вимкнення / ввімкнення світла</option></select></label>'
-     r'\n\2<div class="hint">Відлік береться з графіка вкладки «Світло» (застосунок «Світло» має бути увімкнений). '
+     r'\n\2<div class="hint">Відлік береться з графіка вкладки «Світло» (вкладка «Світло» має бути увімкнена). '
      r'Рожевий — до вимкнення, зелений — до ввімкнення. Без графіка показуються секунди.</div>\1'),
     (r"(\n(\s*)state\.time\.tzOffset=String\(tz\.offset\?\?'0'\);)",
      r"\1\n\2state.time.sm=String((await getJson('/.sys/clock.json')).sm??'0');"),
