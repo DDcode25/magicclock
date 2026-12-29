@@ -90,7 +90,7 @@ static bool getJson(const String &url, JsonDocument &doc, String &err) {
 
 static bool geocode(const Config &c, String &err) {
   if (c.city == geoCity && geoName.length()) return true;
-  if (c.city.isEmpty()) return err = "вкажіть місто", false;
+  if (c.city.isEmpty()) return err = "Вкажіть місто", false;
   bool numeric = true;
   for (size_t i = 0; i < c.city.length(); i++) numeric &= isDigit(c.city[i]);
   if (numeric) return err = "потрібна назва міста", false;  // OpenWeatherMap city ids need an OWM key
@@ -297,8 +297,15 @@ static void render(TFT_eSPI &tft) {
   if (!d.valid) {
     useFont(tft, FONT_LARGE);
     tft.setTextDatum(MC_DATUM);
+    tft.setTextColor(TFT_WHITE, TFT_BLACK);
+    tft.drawString("Модуль Погода", 120, 40);
     tft.setTextColor(*err ? TFT_YELLOW : TFT_DARKGREY, TFT_BLACK);
     tft.drawString(*err ? err : "завантаження…", 120, 120);
+    if (*err) {  // where to change the city
+      useFont(tft, FONT_SMALL);
+      tft.setTextColor(TFT_DARKGREY, TFT_BLACK);
+      tft.drawString("http://" + net::ip(), 120, 200);
+    }
     return;
   }
 
