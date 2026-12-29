@@ -90,8 +90,27 @@ def drop_extra_captions(html):
     return html
 
 
+# Checkboxes and the ON/OFF buttons of the tab list look like iPhone switches.
+IOS_SWITCHES = """
+    input[type=checkbox],.switch input,button.app-switch{
+      -webkit-appearance:none;appearance:none;position:relative;flex:none;box-sizing:border-box;
+      width:51px;height:31px;min-width:51px;min-height:31px;margin:0;padding:0;border:0;border-radius:16px;
+      background:#39393d;box-shadow:none;cursor:pointer;transition:background .25s ease}
+    input[type=checkbox]::after,button.app-switch::after{
+      content:'';position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;
+      box-shadow:0 3px 8px rgba(0,0,0,.25),0 1px 1px rgba(0,0,0,.2);transition:transform .25s ease}
+    input[type=checkbox]:checked,button.app-switch.on{background:#34c759}
+    input[type=checkbox]:checked::after,button.app-switch.on::after{transform:translateX(20px)}
+    button.app-switch{font-size:0;color:transparent}
+    button.app-switch.off{background:#39393d}
+"""
+
+
 def apply(html):
     html = drop_extra_captions(move_weather_save(html))
+    if html.count("</style>") != 1:
+        raise RuntimeError("ui_rotation: </style> not found once")
+    html = html.replace("</style>", IOS_SWITCHES + "  </style>")
     for old, new in PATCHES:
         if html.count(old) != 1:
             raise RuntimeError("ui_rotation: anchor not found once: " + old[:70])
