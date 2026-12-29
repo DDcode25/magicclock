@@ -93,13 +93,13 @@ static bool geocode(const Config &c, String &err) {
   if (c.city.isEmpty()) return err = "Вкажіть місто", false;
   bool numeric = true;
   for (size_t i = 0; i < c.city.length(); i++) numeric &= isDigit(c.city[i]);
-  if (numeric) return err = "потрібна назва міста", false;  // OpenWeatherMap city ids need an OWM key
+  if (numeric) return err = "Потрібна назва міста", false;  // OpenWeatherMap city ids need an OWM key
   JsonDocument doc;
   if (!getJson("http://geocoding-api.open-meteo.com/v1/search?count=1&language=uk&format=json&name=" + urlEncode(c.city),
                doc, err))
     return false;
   JsonObject r = doc["results"][0];
-  if (r.isNull()) return err = "місто не знайдено", false;
+  if (r.isNull()) return err = "Місто не знайдено", false;
   lat = r["latitude"], lon = r["longitude"];
   geoName = r["name"] | c.city.c_str();
   geoCity = c.city;
@@ -284,6 +284,40 @@ static void windIcon(TFT_eSPI &tft, int x, int cy, uint16_t c) {
 
 static uint32_t drawnVersion = UINT32_MAX;
 
+// Weather screen without data: icon, module name, the reason (on one or two lines, never cut in the
+// middle of a word) and, for errors, the address of the settings page.
+static void drawNoData(TFT_eSPI &tft, const String &err) {
+  const uint16_t ACCENT = 0x4C9F, PANEL = 0x18E3, LIGHT = 0xBDF7;
+  drawIcon(tft, 72, 4, 2, true);
+  useFont(tft, FONT_LARGE);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  tft.drawString(F("Модуль Погода"), 120, 114);
+  tft.fillRoundRect(90, 133, 60, 3, 1, ACCENT);
+
+  String msg = err.length() ? err : String(F("Завантаження…"));
+  tft.setTextColor(err.length() ? TFT_YELLOW : TFT_DARKGREY, TFT_BLACK);
+  int cut = -1;  // the space nearest to the middle
+  if (tft.textWidth(msg) > 224)
+    for (int i = msg.indexOf(' '); i >= 0; i = msg.indexOf(' ', i + 1))
+      if (cut < 0 || abs(2 * i - (int)msg.length()) < abs(2 * cut - (int)msg.length())) cut = i;
+  if (cut < 0) {
+    if (tft.textWidth(msg) > 224) useFont(tft, FONT_SMALL);
+    tft.drawString(msg, 120, 165);
+  } else {
+    String a = msg.substring(0, cut), b = msg.substring(cut + 1);
+    if (tft.textWidth(a) > 224 || tft.textWidth(b) > 224) useFont(tft, FONT_SMALL);
+    tft.drawString(a, 120, 154);
+    tft.drawString(b, 120, 180);
+  }
+
+  if (!err.length()) return;
+  tft.fillRoundRect(20, 199, 200, 32, 16, PANEL);
+  useFont(tft, FONT_SMALL);
+  tft.setTextColor(LIGHT, PANEL);
+  tft.drawString(String(F("http://")) + net::ip(), 120, 216);
+}
+
 static void render(TFT_eSPI &tft) {
   Data d;
   Config c;
@@ -294,20 +328,7 @@ static void render(TFT_eSPI &tft) {
   xSemaphoreGive(lock);
 
   tft.fillScreen(TFT_BLACK);
-  if (!d.valid) {
-    useFont(tft, FONT_LARGE);
-    tft.setTextDatum(MC_DATUM);
-    tft.setTextColor(TFT_WHITE, TFT_BLACK);
-    tft.drawString("Модуль Погода", 120, 40);
-    tft.setTextColor(*err ? TFT_YELLOW : TFT_DARKGREY, TFT_BLACK);
-    tft.drawString(*err ? err : "завантаження…", 120, 120);
-    if (*err) {  // where to change the city
-      useFont(tft, FONT_SMALL);
-      tft.setTextColor(TFT_DARKGREY, TFT_BLACK);
-      tft.drawString("http://" + net::ip(), 120, 200);
-    }
-    return;
-  }
+  if (!d.valid) return drawNoData(tft, String(err));
 
   // Layout (mocked on a PC first): 12 px margins, two 108 px columns centred on x 66 and 174.
   // Top: icon | temperature + "як <feels>"; middle: description across; thin divider;
