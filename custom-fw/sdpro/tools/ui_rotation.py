@@ -63,7 +63,24 @@ LISTENER = """
 """
 
 
+def move_weather_save(html):
+    """The stock page keeps the weather tab's «Зберегти» down in the GIF panel: put it under the city."""
+    start = html.find('<div class="actions" style="margin-bottom:10px">\n          <p>Збереження міста')
+    if start < 0 or html.count('id="saveWeather"') != 1:
+        raise RuntimeError("ui_rotation: weather save block not found")
+    end = start
+    for _ in range(2):  # the button row, then the block itself
+        end = html.index("</div>", end) + len("</div>")
+    block, html = html[start:end], html[:start] + html[end:]
+    hint = html.find('<div class="hint">У хвилинах.', html.find('id="weatherInterval"'))
+    if hint < 0:
+        raise RuntimeError("ui_rotation: weather interval hint not found")
+    at = html.index("</div>", hint) + len("</div>")
+    return html[:at] + "\n            " + block + html[at:]
+
+
 def apply(html):
+    html = move_weather_save(html)
     for old, new in PATCHES:
         if html.count(old) != 1:
             raise RuntimeError("ui_rotation: anchor not found once: " + old[:70])
