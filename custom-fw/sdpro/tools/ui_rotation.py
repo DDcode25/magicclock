@@ -8,6 +8,8 @@ Each patch replaces one exact anchor; a missing anchor fails the build.
 Keep the copies in firmware/tools and sdpro/tools identical.
 """
 
+import re
+
 DEFAULT_SEC = 15
 
 PATCHES = [
@@ -79,8 +81,17 @@ def move_weather_save(html):
     return html[:at] + "\n            " + block + html[at:]
 
 
+def drop_extra_captions(html):
+    """Lines that only repeat the tab name: the note under the tabs, the caption over each page title."""
+    html, notes = re.subn(r'\s*<div class="subnav-note">[^<]*</div>', "", html)
+    html, caps = re.subn(r'(<div class="panel hero[^"]*">\s*<div>)\s*<div class="eyebrow">[^<]*</div>', r"\1", html)
+    if not notes or not caps:
+        raise RuntimeError("ui_rotation: extra captions not found")
+    return html
+
+
 def apply(html):
-    html = move_weather_save(html)
+    html = drop_extra_captions(move_weather_save(html))
     for old, new in PATCHES:
         if html.count(old) != 1:
             raise RuntimeError("ui_rotation: anchor not found once: " + old[:70])
